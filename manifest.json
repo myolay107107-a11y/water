@@ -1,0 +1,9 @@
+{
+  "name": "ရေသန့်စာရင်း",
+  "short_name": "ရေသန့်",
+  "start_url": "app.html",
+  "display": "standalone",
+  "theme_color": "#0a6c8f",
+  "background_color": "#f1f5f9",
+  "icons": [{"src": "logo.png", "sizes": "512x512", "type": "image/png"}]
+}
