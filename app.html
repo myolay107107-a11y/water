@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0a6c8f">
 <title>ရေသန့်စာရင်း</title>
 <link rel="manifest" href="manifest.json">
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 :root{--bg:#f1f5f9;--card:#fff;--ink:#0f2a3d;--mute:#64748b;--blue:#0a6c8f;--red:#c0392b}
 *{box-sizing:border-box}
@@ -48,19 +49,21 @@ nav button.del{background:var(--red);color:#fff;margin-top:24px}
 <nav id="nav"></nav>
 <script>
 var D, pin = '', tab = 'home', edit = null, q = '', at = 0;
-var TABS = {home:'ဈေးနှုန်း', customers:'ဆိုင်/အိမ်', villages:'ကျေးရွာများ', contacts:'အရေးပေါ်', stock:'ဗူးစာရင်း', staff:'ဝန်ထမ်းကိုယ်ရေး'};
+var TABS = {home:'ဈေးနှုန်း', customers:'ဆိုင်/အိမ်', villages:'ကျေးရွာများ', routes:'ကားလမ်းကြောင်း', contacts:'အရေးပေါ်', stock:'ဗူးစာရင်း', staff:'ဝန်ထမ်းကိုယ်ရေး'};
 var F = {
   customers:[['name','ဆိုင်/အိမ် အမည်'],['qty','ချထားသော ဗူးအရေအတွက်','number'],['address','လိပ်စာ'],['phone','ဖုန်းနံပါတ်','tel']],
   contacts:[['name','အမည်/တာဝန်'],['phone','ဖုန်းနံပါတ်','tel']],
   slides:[],
-  drivers:[['name','အမည်'],['car','ကားနံပါတ်'],['area','တာဝန်ယူသည့်ဒေသ']],
+  drivers:[['name','အမည်'],['car','ကားနံပါတ်'],['area','တာဝန်ယူသည့်ဒေသ'],['phone','ဖုန်းနံပါတ်','tel']],
+  routes:[['name','လမ်းကြောင်းအမည်']],
+  stops:[['name','ဆိုင်/အိမ် အမည်'],['qty','ဗူးအရေအတွက်','number'],['address','လိပ်စာ'],['phone','ဖုန်းနံပါတ်','tel']],
   villages:[['name','ကျေးရွာအမည်']],
   staff:[['name','အမည်'],['birth','မွေးသက္ကရာဇ်','date'],['father','အဖအမည်'],['duty','လက်ရှိတာဝန်'],['nrc','မှတ်ပုံတင်အမှတ်'],['address','နေရပ်လိပ်စာ'],['phone','ဆက်သွယ်ရန်ဖုန်း','tel'],['married','အိမ်ထောင် ရှိ/မရှိ']],
   damage:[['date','ရက်စွဲ','date'],['qty','ပျက်စီးဗူး အရေအတွက်','number'],['note','အကြောင်းရင်း']],
   stock:[['qty','စတင်ဝယ်ယူထားသည့် ဗူးအရေအတွက်','number']]
 };
-var vill='', S=null, ppin='';
-var P={villages:'M3 21V10l5-4 5 4v11M13 21v-8l4-3 4 3v8M2 21h20',staff:'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c0-5 16-5 16 0',home:'M3 11l9-8 9 8v10h-6v-6H9v6H3z',customers:'M4 9h16v12H4zM3 9l2-6h14l2 6M10 21v-6h4v6',contacts:'M5 3h4l2 5-3 2a12 12 0 006 6l2-3 5 2v4a2 2 0 01-2 2A16 16 0 013 5a2 2 0 012-2z',stock:'M9 2h6v4l3 4v12H6V10l3-4zM6 14h12',edit:'M4 20h4L20 8l-4-4L4 16z',trash:'M4 7h16M9 7V3h6v4M6 7l1 14h10l1-14',plus:'M12 5v14M5 12h14',sync:'M20 11a8 8 0 10-2 6M20 4v7h-7',out:'M10 4H4v16h6M16 8l4 4-4 4M20 12H9',drop:'M12 3s7 8 7 12a7 7 0 01-14 0c0-4 7-12 7-12z',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6'};
+var route='', qid=new URLSearchParams(location.search).get('c'), vill='', S=null, ppin='';
+var P={routes:'M2 6h11v10H2zM13 10h5l3 3v3h-8M6 16a2 2 0 100 4 2 2 0 000-4zM17 16a2 2 0 100 4 2 2 0 000-4z',qr:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7',villages:'M3 21V10l5-4 5 4v11M13 21v-8l4-3 4 3v8M2 21h20',staff:'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c0-5 16-5 16 0',home:'M3 11l9-8 9 8v10h-6v-6H9v6H3z',customers:'M4 9h16v12H4zM3 9l2-6h14l2 6M10 21v-6h4v6',contacts:'M5 3h4l2 5-3 2a12 12 0 006 6l2-3 5 2v4a2 2 0 01-2 2A16 16 0 013 5a2 2 0 012-2z',stock:'M9 2h6v4l3 4v12H6V10l3-4zM6 14h12',edit:'M4 20h4L20 8l-4-4L4 16z',trash:'M4 7h16M9 7V3h6v4M6 7l1 14h10l1-14',plus:'M12 5v14M5 12h14',sync:'M20 11a8 8 0 10-2 6M20 4v7h-7',out:'M10 4H4v16h6M16 8l4 4-4 4M20 12H9',drop:'M12 3s7 8 7 12a7 7 0 01-14 0c0-4 7-12 7-12z',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6'};
 function ic(n){return '<svg viewBox="0 0 24 24"><path d="'+P[n]+'"/></svg>'}
 var $ = function(id){return document.getElementById(id)};
 function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
@@ -122,17 +125,31 @@ function submit(){
   F[edit.t].forEach(function(f){rec[f[0]]=$('f_'+f[0]).value.trim()});
   if(edit.t==='slides'?!rec.img:!rec[F[edit.t][0][0]]){alert(edit.t==='slides'?'ပုံရွေးပါ':'ပထမအကွက်ကို ဖြည့်ပါ');return}
   if(edit.t==='customers')rec.village=edit.x.village||vill;
+  if(edit.t==='stops')rec.route=edit.x.route||route;
   if(edit.t==='staff')scall('save',rec);
   else call('save',[pin,edit.t,rec],function(){edit=null});
 }
 
 function shopList(){
   return D.customers.filter(function(x){return (x.village||'')===vill&&(x.name+x.address+x.phone).toLowerCase().indexOf(q.trim())>-1}).map(function(x){
-    return '<div class="card"><b>'+esc(x.name)+'</b><small>'+(x.qty?'ဗူး '+esc(x.qty)+' ဗူး · ':'')+esc(x.address)+'</small><small>'+esc(x.phone)+'</small><div class="row">'+tel(x.phone)+acts('customers',x)+'</div></div>'
+    return '<div class="card"><b>'+esc(x.name)+'</b><small>'+(x.qty?'ဗူး '+esc(x.qty)+' ဗူး · ':'')+esc(x.address)+'</small><small>'+esc(x.phone)+'</small><div class="row">'+tel(x.phone)+(admin()?'<button class="ic" aria-label="QR" onclick="qr(\''+x.id+'\')">'+ic('qr')+'</button>':'')+acts('customers',x)+'</div></div>'
 }).join('')||'<p>စာရင်းမရှိသေးပါ</p>';
 }
 function view(){
-  if(edit)return form();
+  if(edit)return (edit.t==='stops'&&!edit.x.id?'<select style="width:100%;padding:12px" onchange="pre(this.value)"><option value="">ရှိပြီးသား ဆိုင်မှ ရွေးရန်</option>'+D.customers.map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>'}).join('')+'</select>':'')+form();
+  if(qid){
+    var h=D.customers.filter(function(x){return x.id===qid})[0];
+    return (h?'<div class="card"><h2>'+esc(h.name)+'</h2><h1>ဗူး '+esc(h.qty||0)+' ဗူး</h1>'+esc(h.address)+'<div class="row">'+tel(h.phone)+'</div></div>':'<p>ဆိုင်ကို မတွေ့ပါ</p>')+'<button onclick="go(\'home\')">ပင်မစာမျက်နှာ</button>';
+  }
+  if(tab==='routes'){
+    var R=D.routes||[], T=D.stops||[], r=R.filter(function(x){return x.id===route})[0];
+    function total(l){return l.reduce(function(a,c){return a+(Number(c.qty)||0)},0)}
+    function of(id){return T.filter(function(s){return s.route===id})}
+    if(r)return '<button onclick="go(\'routes\')">← လမ်းကြောင်းများ</button><h3>'+esc(r.name)+' · ဗူး '+total(of(r.id))+'</h3>'+add('stops','ဆိုင်/အိမ် အသစ်')+of(r.id).map(function(x){
+      return '<div class="card"><b>'+esc(x.name)+'</b><small>ဗူး '+esc(x.qty||0)+' · '+esc(x.address)+'</small><small>'+esc(x.phone)+'</small><div class="row">'+tel(x.phone)+acts('stops',x)+'</div></div>'}).join('');
+    return add('routes','လမ်းကြောင်းအသစ်')+R.map(function(x){var l=of(x.id);
+      return '<div class="card item"><div onclick="route=\''+x.id+'\';draw()"><b>'+esc(x.name)+' ›</b><small>'+l.length+' နေရာ · ဗူး '+total(l)+'</small></div>'+(admin()?'<button class="ic" onclick="openForm(\'routes\',\''+x.id+'\')">'+ic('edit')+'</button>'+(l.length?'':'<button class="ic del" onclick="del(\'routes\',\''+x.id+'\')">'+ic('trash')+'</button>'):'')+'</div>'}).join('');
+  }
   if(tab==='villages'){
     var V=D.villages||[], v=V.filter(function(x){return x.id===vill})[0];
     if(v)return '<button onclick="go(\'villages\')">← ကျေးရွာများ</button><h3>'+esc(v.name)+'</h3>'+add('customers','အိမ်/ဆိုင် အသစ်')+'<div id="list">'+shopList()+'</div>';
@@ -152,7 +169,7 @@ function view(){
       (admin()?D.slides.map(function(x){return '<div class="card"><img class="thumb" alt="" src="'+esc(x.img)+'">'+btns('slides',x)+'</div>'}).join(''):'')+
       (D.slides.length<6?add('slides','ကြော်ငြာပုံအသစ်'):'')+
       '<h3>ကားသမားများ</h3>'+add('drivers','ကားသမားအသစ်')+(D.drivers||[]).map(function(x){
-        return '<div class="card item">'+photo(x)+'<div><b>'+esc(x.name)+'</b><small>'+esc(x.car)+'</small><small>'+esc(x.area)+'</small></div>'+acts('drivers',x)+'</div>'}).join('');
+        return '<div class="card item">'+photo(x)+'<div><b>'+esc(x.name)+'</b><small>'+esc(x.car)+'</small><small>'+esc(x.area)+'</small><small>'+esc(x.phone)+'</small></div>'+tel(x.phone)+acts('drivers',x)+'</div>'}).join('');
   }
   if(tab==='customers')return add('customers','ဆိုင်/အိမ် အသစ်')+'<input placeholder="ရှာရန်" value="'+esc(q)+'" oninput="q=this.value.toLowerCase();$(\'list\').innerHTML=shopList()" onkeydown="if(event.key===\'Enter\')this.blur()"><div id="list">'+shopList()+'</div>';
   if(tab==='contacts')return add('contacts','ဖုန်းနံပါတ်အသစ်')+D.contacts.map(function(x){
@@ -175,7 +192,21 @@ function scall(action,data){
   .catch(function(){document.body.style.opacity=1;alert('အင်တာနက်ဖွင့်ပြီး ပြန်စမ်းပါ')});
 }
 document.addEventListener('visibilitychange',function(){if(document.hidden&&S&&!edit){S=null;ppin='';draw()}});
-function go(k){vill='';q='';S=null;ppin='';tab=k;edit=null;menu();draw()}
+function pre(id){
+  var c=D.customers.filter(function(x){return x.id===id})[0];
+  if(c)F.stops.forEach(function(f){$('f_'+f[0]).value=c[f[0]]});
+}
+function qr(id){
+  if(!window.QRCode){alert('အင်တာနက်ဖွင့်ပြီး app ကို ပြန်ဖွင့်ပါ');return}
+  var x=D.customers.filter(function(c){return c.id===id})[0], box=document.createElement('div');
+  new QRCode(box,{text:location.origin+location.pathname+'?c='+encodeURIComponent(id),width:360,height:360});
+  var c=document.createElement('canvas'),g=c.getContext('2d');c.width=420;c.height=480;
+  g.fillStyle='#fff';g.fillRect(0,0,420,480);g.drawImage(box.querySelector('canvas'),30,20);
+  g.fillStyle='#000';g.font='22px sans-serif';g.textAlign='center';g.fillText(x.name,210,430,400);
+  var u=c.toDataURL();
+  $('m').innerHTML='<div class="card"><img alt="QR" style="width:100%" src="'+u+'"><a download="qr.png" href="'+u+'">ပုံကို သိမ်းရန် နှိပ်ပါ</a><button onclick="draw()">ပြန်မယ်</button></div>';
+}
+function go(k){route='';qid=null;vill='';q='';S=null;ppin='';tab=k;edit=null;menu();draw()}
 setInterval(function(){
   var a=document.querySelectorAll('.slide');
   if(a.length<2)return;
