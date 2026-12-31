@@ -71,7 +71,7 @@ function admin(){return D.role==='admin'}
 function sum(t){return D[t].reduce(function(a,x){return a+(Number(x.qty)||0)},0)}
 
 // ဒီနေရာမှာ ကိုယ့် /exec link ထည့်ပါ
-var API = 'PASTE_EXEC_LINK_HERE';
+var API = 'https://script.google.com/macros/s/AKfycbzG_FnOSpbvmQK1YsNfWKfm-O4fDZKFqFmhO4xnCsVpc2mUugwmWSE-vdP7UPtLiBa6/exec';
 function keep(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
 function call(fn, args, done, quiet){
   if(!quiet)document.body.style.opacity=.5;
