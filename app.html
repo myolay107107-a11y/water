@@ -49,15 +49,11 @@ nav button.del{background:var(--red);color:#fff;margin-top:24px}
 <nav id="nav"></nav>
 <script>
 var D, pin = '', tab = 'home', edit = null, q = '', at = 0;
-var TABS = {home:'ဈေးနှုန်း', customers:'ဆိုင်/အိမ်', villages:'ကျေးရွာများ', routes:'ကားလမ်းကြောင်း', contacts:'အရေးပေါ်', stock:'ဗူးစာရင်း', staff:'ဝန်ထမ်းကိုယ်ရေး', money:'အရောင်း/အသုံး', setting:'Setting'};
+var TABS = {home:'ဈေးနှုန်း', customers:'ဆိုင်/အိမ်', villages:'ကျေးရွာများ', routes:'ကားလမ်းကြောင်း', contacts:'အရေးပေါ်', stock:'ဗူးစာရင်း', staff:'ဝန်ထမ်းကိုယ်ရေး'};
 var F = {
   customers:[['name','ဆိုင်/အိမ် အမည်'],['qty','ချထားသော ဗူးအရေအတွက်','number'],['address','လိပ်စာ'],['phone','ဖုန်းနံပါတ်','tel']],
   contacts:[['name','အမည်/တာဝန်'],['phone','ဖုန်းနံပါတ်','tel']],
   slides:[],
-  sales:[['date','ရက်စွဲ','date'],['car','ကားအမှတ် / ဆိုင်အမည်','text','cars'],['qty','ပစ္စည်းအရေအတွက်','number'],['price','သတ်မှတ်ဈေးနှုန်း','number'],['status','ငွေချေမှု','status'],['note','မှတ်ချက်']],
-  expenses:[['date','ရက်စွဲ','date'],['car','ယာဉ်အမှတ်','text','cars'],['item','ပစ္စည်းအမည်','text','items'],['voucher','ဘောင်ချာအမည် (ဆိုင်)'],['amount','စုစုပေါင်းငွေ','number'],['note','မှတ်ချက်']],
-  cars:[['name','ကားအမှတ်']],
-  items:[['name','ပစ္စည်းအမည်']],
   drivers:[['name','အမည်'],['car','ကားနံပါတ်'],['area','တာဝန်ယူသည့်ဒေသ'],['phone','ဖုန်းနံပါတ်','tel']],
   routes:[['name','လမ်းကြောင်းအမည်']],
   stops:[['name','ဆိုင်/အိမ် အမည်'],['qty','ဗူးအရေအတွက်','number'],['address','လိပ်စာ'],['phone','ဖုန်းနံပါတ်','tel']],
@@ -67,53 +63,7 @@ var F = {
   stock:[['qty','စတင်ဝယ်ယူထားသည့် ဗူးအရေအတွက်','number']]
 };
 var route='', qid=new URLSearchParams(location.search).get('c'), vill='', S=null, ppin='';
-var from=today(), to=today();
-function canMoney(){return admin()||D.role==='account'}
-function pay(id){
-  var x=D.sales.filter(function(a){return a.id===id})[0];
-  if(!confirm(x.car+' ငွေချေပြီးပြီလား?'))return;
-  var r={};for(var k in x)r[k]=x[k];r.status='';r.paid=today();
-  call('save',[pin,'sales',r]);
-}
-function later(id){try{localStorage.setItem('later_'+id,today())}catch(e){}draw()}
-function asked(id){try{return localStorage.getItem('later_'+id)===today()}catch(e){return false}}
-function due(){
-  var l=(D.sales||[]).filter(function(x){return x.status==='unpaid'&&!asked(x.id)});
-  if(!admin()||!l.length)return '';
-  return '<div class="card"><b style="color:var(--red)">ဒီဆိုင်တွေ ငွေချေပြီးပြီလား?</b>'+l.map(function(x){return '<p>'+esc(x.date)+' · '+esc(x.car)+' · '+num((+x.qty||0)*(+x.price||0))+'</p><div class="row"><button class="del" onclick="later(\''+x.id+'\')">မချေသေးဘူး</button><button style="background:#16864a" onclick="pay(\''+x.id+'\')">ချေပြီးပြီ</button></div>'}).join('')+'</div>';
-}
-function mark(x){
-  return (x.status==='unpaid'?'<b style="color:var(--red)">ငွေမချေသေးပါ</b>':'<b style="color:#16864a">ငွေချေပြီး</b>'+(x.paid&&x.paid!==x.date?' ('+esc(x.paid)+')':''))+' '+esc(x.note);
-}
-function ymd(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
-function today(){return ymd(new Date())}
-function monthEnd(s){return ymd(new Date(+s.slice(0,4),+s.slice(5,7),0))}
-function range(a,b){from=a;to=b;draw()}
-function month(n){var d=new Date(),a=ymd(new Date(d.getFullYear(),d.getMonth()+n,1));range(a,monthEnd(a))}
-function num(n){return (Number(n)||0).toLocaleString('en-US')}
-function money(){
-  function day(x){return x.paid||x.date}
-  function pick(t){return (D[t]||[]).filter(function(x){return day(x)>=from&&day(x)<=to}).sort(function(a,b){return a.date<b.date?-1:1})}
-  function sum2(l,f){return l.reduce(function(a,x){return a+f(x)},0)}
-  function table(head,rows){return '<div style="overflow-x:auto"><table style="border-collapse:collapse;white-space:nowrap;width:100%"><tr><th>'+head.join('</th><th>')+'</th></tr>'+rows.map(function(r){return '<tr><td>'+r.join('</td><td>')+'</td></tr>'}).join('')+'</table></div>'}
-  var sv=function(x){return (+x.qty||0)*(+x.price||0)}, ev=function(x){return +x.amount||0};
-  var s=pick('sales'), e=pick('expenses'), st=sum2(s.filter(function(x){return x.status!=='unpaid'}),sv), et=sum2(e,ev);
-  var names=(D.items||[]).map(function(x){return x.name});
-  e.forEach(function(x){if(names.indexOf(x.item)<0)names.push(x.item)});
-  return '<style>td,th{border:1px solid #cbd5e1;padding:4px 8px;text-align:left}</style>'+
-    '<div class="card"><div class="row"><input type="date" value="'+from+'" onchange="range(this.value,to)"><input type="date" value="'+to+'" onchange="range(from,this.value)"></div><div class="row"><button onclick="range(today(),today())">ယနေ့</button><button onclick="month(0)">ဒီလ</button><button onclick="month(-1)">ပြီးခဲ့သည့်လ</button></div></div>'+
-    due()+'<div class="card total">စုစုပေါင်းအရောင်း: <b>'+num(st)+'</b><br>စုစုပေါင်းအသုံး: <b>'+num(et)+'</b><br>စုစုပေါင်းကျန်ငွေ: <b>'+num(st-et)+'</b></div>'+
-    '<h3>အရောင်းစာရင်း</h3>'+add('sales','အရောင်းထည့်မယ်')+'<div class="card">'+table(['ရက်စွဲ','ကား/ဆိုင်','အရေအတွက်','ဈေးနှုန်း','စုစုပေါင်း','မှတ်ချက်',''],s.map(function(x){return [esc(x.date),esc(x.car),num(x.qty),num(x.price),num(sv(x)),mark(x),acts('sales',x)]}))+'<b>စုစုပေါင်းအရောင်း: '+num(st)+'</b></div>'+
-    '<h3>အသုံးစာရင်း</h3>'+add('expenses','အသုံးထည့်မယ်')+'<div class="card">'+table(['ရက်စွဲ','ယာဉ်','ပစ္စည်း','ဘောင်ချာ','ငွေ','မှတ်ချက်',''],e.map(function(x){return [esc(x.date),esc(x.car),esc(x.item),esc(x.voucher),num(x.amount),esc(x.note),acts('expenses',x)]}))+'<b>စုစုပေါင်းအသုံး: '+num(et)+'</b></div>'+
-    '<h3>အသုံးအမျိုးအစားအလိုက်</h3>'+names.map(function(n){var l=e.filter(function(x){return x.item===n});
-      return '<details class="card"><summary>'+esc(n)+': <b>'+num(sum2(l,ev))+'</b></summary>'+table(['ရက်စွဲ','ကား','ငွေ'],l.map(function(x){return [esc(x.date),esc(x.car),num(x.amount)]}))+'</details>'}).join('')+
-    ['cars','items'].map(function(t){return '<details class="card"><summary>'+(t==='cars'?'ကားအမှတ်များ':'ပစ္စည်းအမည်များ')+'</summary>'+add(t,'အသစ်ထည့်မယ်')+(D[t]||[]).map(function(x){return '<div class="item"><div>'+esc(x.name)+'</div>'+acts(t,x)+'</div>'}).join('')+'</details>'}).join('');
-}
-function setting(){
-  return '<div class="card"><h3>About</h3>ယခု Application အား ကိုဖြိုးဇင်မင်း (9Lucky) မှ ရေးဆွဲထားပြီး 9 Lucky ရေသန့်စက်ရုံအတွက် သီးသန့်ဖြန့်ချီထားခြင်း ဖြစ်ပါသည်။<br><br>စာရင်းဇယားများ၊ ဝန်ထမ်းကိုယ်ရေးအချက်အလက်များ၊ ရေဗူးအရောင်းစာရင်းနှင့် လမ်းကြောင်းများ၊ customer ဖုန်းနံပါတ်များ၊ အရေးကြီးဖုန်းနံပါတ်များ ပါရှိသည့်အတွက် စက်ရုံဝန်ထမ်းမှလွဲပြီး မည်သူ့ကိုမှ မမျှဝေပါနှင့်။</div>'+
-    '<div class="card"><h3>Contact Us</h3>Ko Phyo Zin Min<br><a href="mailto:9luckywater@gmail.com">9luckywater@gmail.com</a><div class="item"><div>09989469357</div>'+tel('09989469357')+'</div></div>';
-}
-var P={money:'M3 6h18v12H3zM12 9a3 3 0 100 6 3 3 0 000-6',setting:'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',routes:'M2 6h11v10H2zM13 10h5l3 3v3h-8M6 16a2 2 0 100 4 2 2 0 000-4zM17 16a2 2 0 100 4 2 2 0 000-4z',qr:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7',villages:'M3 21V10l5-4 5 4v11M13 21v-8l4-3 4 3v8M2 21h20',staff:'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c0-5 16-5 16 0',home:'M3 11l9-8 9 8v10h-6v-6H9v6H3z',customers:'M4 9h16v12H4zM3 9l2-6h14l2 6M10 21v-6h4v6',contacts:'M5 3h4l2 5-3 2a12 12 0 006 6l2-3 5 2v4a2 2 0 01-2 2A16 16 0 013 5a2 2 0 012-2z',stock:'M9 2h6v4l3 4v12H6V10l3-4zM6 14h12',edit:'M4 20h4L20 8l-4-4L4 16z',trash:'M4 7h16M9 7V3h6v4M6 7l1 14h10l1-14',plus:'M12 5v14M5 12h14',sync:'M20 11a8 8 0 10-2 6M20 4v7h-7',out:'M10 4H4v16h6M16 8l4 4-4 4M20 12H9',drop:'M12 3s7 8 7 12a7 7 0 01-14 0c0-4 7-12 7-12z',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6'};
+var P={routes:'M2 6h11v10H2zM13 10h5l3 3v3h-8M6 16a2 2 0 100 4 2 2 0 000-4zM17 16a2 2 0 100 4 2 2 0 000-4z',qr:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7',villages:'M3 21V10l5-4 5 4v11M13 21v-8l4-3 4 3v8M2 21h20',staff:'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c0-5 16-5 16 0',home:'M3 11l9-8 9 8v10h-6v-6H9v6H3z',customers:'M4 9h16v12H4zM3 9l2-6h14l2 6M10 21v-6h4v6',contacts:'M5 3h4l2 5-3 2a12 12 0 006 6l2-3 5 2v4a2 2 0 01-2 2A16 16 0 013 5a2 2 0 012-2z',stock:'M9 2h6v4l3 4v12H6V10l3-4zM6 14h12',edit:'M4 20h4L20 8l-4-4L4 16z',trash:'M4 7h16M9 7V3h6v4M6 7l1 14h10l1-14',plus:'M12 5v14M5 12h14',sync:'M20 11a8 8 0 10-2 6M20 4v7h-7',out:'M10 4H4v16h6M16 8l4 4-4 4M20 12H9',drop:'M12 3s7 8 7 12a7 7 0 01-14 0c0-4 7-12 7-12z',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6'};
 function ic(n){return '<svg viewBox="0 0 24 24"><path d="'+P[n]+'"/></svg>'}
 var $ = function(id){return document.getElementById(id)};
 function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
@@ -121,7 +71,7 @@ function admin(){return D.role==='admin'}
 function sum(t){return D[t].reduce(function(a,x){return a+(Number(x.qty)||0)},0)}
 
 // ဒီနေရာမှာ ကိုယ့် /exec link ထည့်ပါ
-var API = 'https://script.google.com/macros/s/AKfycbzG_FnOSpbvmQK1YsNfWKfm-O4fDZKFqFmhO4xnCsVpc2mUugwmWSE-vdP7UPtLiBa6/exec';
+var API = 'PASTE_EXEC_LINK_HERE';
 function keep(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
 function call(fn, args, done, quiet){
   if(!quiet)document.body.style.opacity=.5;
@@ -153,8 +103,7 @@ function tel(p){return p?'<a class="ic call" aria-label="ခေါ်ဆို�
 function form(){
   var t=edit.t;
   return '<div class="card">'+F[t].map(function(f){
-    if(f[2]==='status')return '<label>'+f[1]+'<select id="f_status" style="width:100%;padding:12px"><option value="">ငွေချေပြီး</option><option value="unpaid"'+(edit.x.status==='unpaid'?' selected':'')+'>ငွေမချေသေးပါ</option></select></label>';
-    return '<label>'+f[1]+'<input id="f_'+f[0]+'" type="'+(f[2]||'text')+'" value="'+esc(edit.x[f[0]]||(f[2]==='date'&&(t==='sales'||t==='expenses')?today():''))+'"></label>'+(f[3]?(D[f[3]]||[]).map(function(o){return '<button style="width:auto;margin:2px;padding:4px 10px" data-v="'+esc(o.name)+'" onclick="$(\'f_'+f[0]+'\').value=this.dataset.v">'+esc(o.name)+'</button>'}).join(''):'')}).join('')+
+    return '<label>'+f[1]+'<input id="f_'+f[0]+'" type="'+(f[2]||'text')+'" value="'+esc(edit.x[f[0]])+'"></label>'}).join('')+
     (t==='slides'||t==='drivers'||t==='staff'?'<label>ပုံရွေးပါ<input type="file" accept="image/*" onchange="pick(this)"></label>':'')+
     '<div class="row"><button onclick="submit()">သိမ်းမယ်</button><button class="del" onclick="edit=null;draw()">မလုပ်တော့ဘူး</button></div></div>';
 }
@@ -177,7 +126,6 @@ function submit(){
   if(edit.t==='slides'?!rec.img:!rec[F[edit.t][0][0]]){alert(edit.t==='slides'?'ပုံရွေးပါ':'ပထမအကွက်ကို ဖြည့်ပါ');return}
   if(edit.t==='customers')rec.village=edit.x.village||vill;
   if(edit.t==='stops')rec.route=edit.x.route||route;
-  if(edit.t==='sales')rec.paid=rec.status?'':(edit.x.status==='unpaid'?today():edit.x.paid||'');
   if(edit.t==='staff')scall('save',rec);
   else call('save',[pin,edit.t,rec],function(){edit=null});
 }
@@ -202,8 +150,6 @@ function view(){
     return add('routes','လမ်းကြောင်းအသစ်')+R.map(function(x){var l=of(x.id);
       return '<div class="card item"><div onclick="route=\''+x.id+'\';draw()"><b>'+esc(x.name)+' ›</b><small>'+l.length+' နေရာ · ဗူး '+total(l)+'</small></div>'+(admin()?'<button class="ic" onclick="openForm(\'routes\',\''+x.id+'\')">'+ic('edit')+'</button>'+(l.length?'':'<button class="ic del" onclick="del(\'routes\',\''+x.id+'\')">'+ic('trash')+'</button>'):'')+'</div>'}).join('');
   }
-  if(tab==='money')return canMoney()?money():'';
-  if(tab==='setting')return setting();
   if(tab==='villages'){
     var V=D.villages||[], v=V.filter(function(x){return x.id===vill})[0];
     if(v)return '<button onclick="go(\'villages\')">← ကျေးရွာများ</button><h3>'+esc(v.name)+'</h3>'+add('customers','အိမ်/ဆိုင် အသစ်')+'<div id="list">'+shopList()+'</div>';
@@ -274,7 +220,7 @@ function draw(){
     $('m').innerHTML='<div class="card login"><div class="logo">'+ic('drop')+'</div><h2>ရေသန့်စာရင်း</h2><small>PIN ရိုက်ထည့်ပြီး ဝင်ပါ</small><div class="row"><input id="pin" type="password" placeholder="••••" onkeydown="if(event.key===\'Enter\')login(this.value)"><button class="ic" aria-label="PIN ကြည့်မယ်" onclick="var p=$(\'pin\');p.type=p.type===\'text\'?\'password\':\'text\'">'+ic('eye')+'</button></div><button onclick="login($(\'pin\').value)">ဝင်မယ်</button></div>';
     return;
   }
-  $('nav').innerHTML='<button onclick="menu()">✕ ပိတ်မယ်</button>'+Object.keys(TABS).filter(function(k){return (k!=='money'||canMoney())&&(k!=='staff'||D.role!=='account')}).map(function(k){return '<button class="'+(k===tab?'on':'')+'" onclick="go(\''+k+'\')">'+ic(k)+TABS[k]+'</button>'}).join('')+'<button class="del" onclick="menu();logout()">'+ic('out')+' ထွက်မယ်</button>';
+  $('nav').innerHTML='<button onclick="menu()">✕ ပိတ်မယ်</button>'+Object.keys(TABS).map(function(k){return '<button class="'+(k===tab?'on':'')+'" onclick="go(\''+k+'\')">'+ic(k)+TABS[k]+'</button>'}).join('')+'<button class="del" onclick="menu();logout()">'+ic('out')+' ထွက်မယ်</button>';
   $('m').innerHTML=view()+'<small>နောက်ဆုံးယူခဲ့ချိန်: '+esc(D.time)+'</small><button onclick="call(\'load\',[pin])">'+ic('sync')+' အချက်အလက်အသစ်ယူမယ်</button>';
 }
 try{
