@@ -55,7 +55,7 @@ var F = {
   contacts:[['name','အမည်/တာဝန်'],['phone','ဖုန်းနံပါတ်','tel']],
   slides:[],
   sales:[['date','ရက်စွဲ','date'],['car','ကားအမှတ် / ဆိုင်အမည်','text','cars'],['item','ပစ္စည်းအမည်','text','products'],['qty','ပစ္စည်းအရေအတွက်','number'],['price','သတ်မှတ်ဈေးနှုန်း','number'],['status','ငွေချေမှု','status'],['note','မှတ်ချက်']],
-  expenses:[['date','ရက်စွဲ','date'],['car','ယာဉ်အမှတ်','text','cars'],['item','ပစ္စည်းအမည်','text','items'],['qty','ပစ္စည်းအရေအတွက်','number'],['voucher','ဘောင်ချာအမည် (ဆိုင်)'],['amount','စုစုပေါင်းငွေ','number'],['note','မှတ်ချက်']],
+  expenses:[['date','ရက်စွဲ','date'],['car','ယာဉ်အမှတ်','text','cars'],['item','ပစ္စည်းအမည်','text','items'],['qty','ပစ္စည်းအရေအတွက်','number'],['price','သတ်မှတ်နှုန်းထား','number'],['voucher','ဘောင်ချာအမည် (ဆိုင်)'],['amount','စုစုပေါင်းငွေ','number'],['note','မှတ်ချက်']],
   cars:[['name','ကားအမှတ်']],
   products:[['name','ရောင်းပစ္စည်းအမည်']],
   items:[['name','ပစ္စည်းအမည်']],
@@ -73,12 +73,64 @@ function openDay(){return (D.days||[]).filter(function(x){return x.closed!=='yes
 function isClosed(d){return (D.days||[]).some(function(x){return x.date===d&&x.closed==='yes'})}
 function setDay(rec,msg){if(confirm(msg))call('save',[pin,'days',rec])}
 function openNew(){setDay({date:today(),closed:''},'ယနေ့ '+today()+' ရက်စွဲနဲ့ ဖွင့်မည်လား?')}
-function closeDay(){var o=openDay();setDay({id:o.id,date:o.date,closed:'yes'},o.date+' အရောင်းအားလုံး သိမ်းမည်လား?')}
-function reopen(){var t=D.days.filter(function(x){return x.date===today()})[0];setDay({id:t.id,date:t.date,closed:''},'ယနေ့စာရင်း ပြန်ဖွင့်မည်လား?')}
+var rp=null;
+function dayRec(d){return (D.days||[]).filter(function(x){return x.date===d})[0]}
+function showSheet(d,closing){var r=dayRec(d);rp={date:d,text:r&&r.remarks||'',closing:closing};draw();scrollTo(0,0)}
+function closeDay(){showSheet(openDay().date,true)}
+function saveSheet(close){
+  var r=dayRec(rp.date);
+  if(close&&!confirm('ဒီစာရင်းကို သိမ်းမည်လား?'))return;
+  call('save',[pin,'days',{id:r.id,date:r.date,closed:close?'yes':r.closed,remarks:rp.text}],function(){if(close)rp.closing=false});
+}
+function sheetImage(){
+  var d=rp.date, W=1275, cv=document.createElement('canvas'), g=cv.getContext('2d');
+  var sales=(D.sales||[]).filter(function(x){return (x.paid||x.date)===d}), ex=(D.expenses||[]).filter(function(x){return x.date===d});
+  var st=0, et=0;
+  function parts(t){return window.Intl&&Intl.Segmenter?Array.from(new Intl.Segmenter('my').segment(t),function(s){return s.segment}):Array.from(t)}
+  function wrap(t,w){var out=[],line='';parts(String(t||'')).forEach(function(c){if(c==='\n'||(line&&g.measureText(line+c).width>w)){out.push(line);line=c==='\n'?'':c}else line+=c});out.push(line);return out}
+  function paint(){
+    g.fillStyle='#fff';g.fillRect(0,0,W,cv.height);g.fillStyle='#000';g.strokeStyle='#555';g.textBaseline='middle';
+    var y=70;
+    function text(t,x,size,align){g.font=size+'px Padauk, "Noto Sans Myanmar", sans-serif';g.textAlign=align||'left';g.fillText(t,x,y)}
+    function row(cells,widths,red){
+      g.font='24px Padauk, "Noto Sans Myanmar", sans-serif';g.textAlign='left';
+      var lines=cells.map(function(c,i){return wrap(c,widths[i]-16)}), h=Math.max.apply(null,lines.map(function(l){return l.length}))*40+12, x=60;
+      lines.forEach(function(l,i){g.strokeRect(x,y,widths[i],h);g.fillStyle=red&&i===widths.length-1?'#c0392b':'#000';l.forEach(function(s,j){g.fillText(s,x+8,y+26+j*40)});x+=widths[i]});
+      g.fillStyle='#000';y+=h;
+    }
+    function blanks(n,w){for(var i=n;i<5;i++)row(w.map(function(){return ''}),w)}
+    function total(label,v){y+=45;text(label+' : '+num(v)+' ကျပ်',W/2,32,'center');y+=50}
+    text('Date : '+d,W-60,34,'right');y+=50;
+    var a=[200,220,120,150,200,265];
+    row(['ယာဉ်အမှတ်','ပစ္စည်းအမည်','အရေအတွက်','သတ်မှတ်နှုန်း','စုစုပေါင်းငွေ','မှတ်ချက်'],a);
+    st=0;sales.forEach(function(x){var v=(+x.qty||0)*(+x.price||0),un=x.status==='unpaid';if(!un)st+=v;row([x.car,x.item,num(x.qty),num(x.price),num(v),(un?'ငွေမချေသေးပါ ':'')+(x.note||'')],a,un)});
+    blanks(sales.length,a);total('စုစုပေါင်းအရောင်း',st);
+    row(['ယာဉ်အမှတ်','ပစ္စည်းအမည်','အရေအတွက်','သတ်မှတ်နှုန်း','စုစုပေါင်းငွေ','မှတ်ချက်'],a);
+    et=0;ex.forEach(function(x){et+=+x.amount||0;row([x.car,x.item,x.qty?num(x.qty):'',x.price?num(x.price):'',num(x.amount),[x.voucher,x.note].filter(Boolean).join(' · ')],a)});
+    blanks(ex.length,a);total('စုစုပေါင်းအသုံး',et);
+    [['စုစုပေါင်းအရောင်း',st],['စုစုပေါင်းအသုံး',et],['စုစုပေါင်းကျန်ငွေ',st-et]].forEach(function(r){y+=10;text(r[0]+' : '+num(r[1])+' ကျပ်',90,32);y+=44});
+    y+=20;text('မှတ်ချက်များ',90,32);y+=50;
+    (rp.text.trim()?rp.text.trim().split('\n'):['','','']).forEach(function(n,i){g.font='28px Padauk, "Noto Sans Myanmar", sans-serif';wrap((i+1)+'။ '+n,W-180).forEach(function(l){text(l,90,28);y+=46})});
+    return y+60;
+  }
+  cv.width=W;cv.height=2100;
+  var need=paint();
+  if(need>2100){cv.height=need;paint()}
+  return cv.toDataURL('image/png');
+}
+function sheetView(){
+  var u=sheetImage(), r=dayRec(rp.date), edit_=admin()&&r&&r.closed!=='yes';
+  return '<button onclick="rp=null;draw()">← ပြန်သွားမယ်</button>'+
+    (edit_?'<div class="card">မှတ်ချက်များ (တစ်ကြောင်းတစ်ချက်)<textarea rows="4" style="width:100%;font:inherit" oninput="rp.text=this.value" onchange="draw()" placeholder="ဗူးကွဲ ၂ ဗူး">'+esc(rp.text)+'</textarea><button onclick="draw()">စာရွက်ပေါ်မှာ ပြမယ်</button></div>':'')+
+    '<img alt="စာရင်းချုပ်" style="width:100%;border:1px solid #cbd5e1" src="'+u+'">'+
+    (edit_?(rp.closing?'<button class="del" onclick="saveSheet(true)">ဒီစာရင်းကို သိမ်းမယ်</button>':'<button onclick="saveSheet(false)">မှတ်ချက် သိမ်းမယ်</button>'):'')+
+    '<a download="report-'+rp.date+'.png" href="'+u+'"><button>ဖုန်းထဲ ပုံသိမ်းမယ်</button></a>';
+}
+function reopen(){var t=D.days.filter(function(x){return x.date===today()})[0];setDay({id:t.id,date:t.date,closed:'',remarks:t.remarks||''},'ယနေ့စာရင်း ပြန်ဖွင့်မည်လား?')}
 function dayCard(){
   if(!admin())return '';
   var o=openDay();
-  if(o)return '<div class="card">ဖွင့်ထားသောရက်: <b>'+esc(o.date)+'</b><button class="del" onclick="closeDay()">စက်ရုံသိမ်း - စာရင်းသိမ်းမယ်</button></div>';
+  if(o)return '<div class="card">ဖွင့်ထားသောရက်: <b>'+esc(o.date)+'</b><button onclick="showSheet(openDay().date,false)">Preview ကြည့်မယ်</button><button class="del" onclick="closeDay()">စက်ရုံသိမ်း - စာရင်းသိမ်းမယ်</button></div>';
   if(isClosed(today()))return '<div class="card">ယနေ့စာရင်း သိမ်းပြီးပါပြီ<button onclick="reopen()">ပြန်ဖွင့်မယ်</button></div>';
   return '<div class="card">ယနေ့ '+today()+' ရက်စွဲနဲ့ ဖွင့်မည်လား?<button onclick="openNew()">ဖွင့်မယ်</button></div>';
 }
@@ -127,8 +179,9 @@ function money(){
   return '<style>td,th{border:1px solid #cbd5e1;padding:4px 8px;text-align:left}</style>'+
     '<div class="card"><div class="row"><input type="date" value="'+from+'" onchange="range(this.value,to)"><input type="date" value="'+to+'" onchange="range(from,this.value)"></div><div class="row"><button onclick="range(today(),today())">ယနေ့</button><button onclick="month(0)">ဒီလ</button><button onclick="month(-1)">ပြီးခဲ့သည့်လ</button></div></div>'+
     dayCard()+due()+'<div class="card total">စုစုပေါင်းအရောင်း: <b>'+num(st)+'</b><br>စုစုပေါင်းအသုံး: <b>'+num(et)+'</b><br>စုစုပေါင်းကျန်ငွေ: <b>'+num(st-et)+'</b></div>'+
+    '<button onclick="showSheet(from,false)">'+esc(from)+' စာရွက်ကြည့်မယ်</button>'+
     '<h3>အရောင်းစာရင်း</h3>'+(openDay()?add('sales','အရောင်းထည့်မယ်'):'')+'<div class="card">'+table(['ရက်စွဲ','ကား/ဆိုင်','ပစ္စည်း','အရေအတွက်','ဈေးနှုန်း','စုစုပေါင်း','မှတ်ချက်',''],s.map(function(x){return [esc(x.date),esc(x.car),esc(x.item),num(x.qty),num(x.price),num(sv(x)),mark(x),lockActs('sales',x)]}))+'<b>စုစုပေါင်းအရောင်း: '+num(st)+'</b></div>'+
-    '<h3>အသုံးစာရင်း</h3>'+(openDay()?add('expenses','အသုံးထည့်မယ်'):'')+'<div class="card">'+table(['ရက်စွဲ','ယာဉ်','ပစ္စည်း','အရေအတွက်','ဘောင်ချာ','ငွေ','မှတ်ချက်',''],e.map(function(x){return [esc(x.date),esc(x.car),esc(x.item),num(x.qty),esc(x.voucher),num(x.amount),esc(x.note),lockActs('expenses',x)]}))+'<b>စုစုပေါင်းအသုံး: '+num(et)+'</b></div>'+
+    '<h3>အသုံးစာရင်း</h3>'+(openDay()?add('expenses','အသုံးထည့်မယ်'):'')+'<div class="card">'+table(['ရက်စွဲ','ယာဉ်','ပစ္စည်း','အရေအတွက်','နှုန်းထား','ဘောင်ချာ','ငွေ','မှတ်ချက်',''],e.map(function(x){return [esc(x.date),esc(x.car),esc(x.item),num(x.qty),num(x.price),esc(x.voucher),num(x.amount),esc(x.note),lockActs('expenses',x)]}))+'<b>စုစုပေါင်းအသုံး: '+num(et)+'</b></div>'+
     byProduct(s.filter(function(x){return x.status!=='unpaid'}))+
     '<h3>အသုံးအမျိုးအစားအလိုက်</h3>'+names.map(function(n){var l=e.filter(function(x){return x.item===n});
       return '<details class="card"><summary>'+esc(n)+': <b>'+num(sum2(l,ev))+'</b></summary>'+table(['ရက်စွဲ','ကား','ငွေ'],l.map(function(x){return [esc(x.date),esc(x.car),num(x.amount)]}))+'</details>'}).join('')+
@@ -175,11 +228,18 @@ function btns(t,x){return '<div class="row">'+acts(t,x)+'</div>'}
 function add(t,label){return admin()?'<button onclick="openForm(\''+t+'\',\'\')">'+ic('plus')+' '+label+'</button>':''}
 function openForm(t,id){edit={t:t,x:(t==='staff'?S:D[t]).filter(function(x){return x.id===id})[0]||{id:id}};draw();scrollTo(0,0)}
 function del(t,id){if(confirm('ဖျက်မှာ သေချာလား?'))t==='staff'?scall('remove',id):call('remove',[pin,t,id])}
-function tel(p){return p?'<a class="ic call" aria-label="ခေါ်ဆိုမယ်" target="_top" href="tel:'+esc(p.replace(/[^0-9+၀-၉]/g,''))+'">'+ic('contacts')+'</a>':''}
+function nums(p){return String(p||'').split(/[,၊\/;|]+|\s+(?=\+?959|09|၀၉)/).map(function(n){return n.trim()}).filter(Boolean)}
+function tel(p){
+  var l=nums(p);
+  return l.map(function(n){return '<a class="ic call" aria-label="ခေါ်ဆိုမယ်" style="'+(l.length>1?'width:auto;padding:0 12px;gap:6px;border-radius:22px':'')+'" target="_top" href="tel:'+esc(n.replace(/[^0-9+၀-၉]/g,''))+'">'+ic('contacts')+(l.length>1?esc(n):'')+'</a>'}).join('');
+}
+function phInput(v){return '<input class="ph" type="tel" placeholder="09..." value="'+esc(v)+'">'}
+function morePhone(b){b.insertAdjacentHTML('beforebegin',phInput(''))}
 function form(){
   var t=edit.t;
   return '<div class="card">'+F[t].map(function(f){
     if(f[2]==='status')return '<label>'+f[1]+'<select id="f_status" style="width:100%;padding:12px"><option value="">ငွေချေပြီး</option><option value="unpaid"'+(edit.x.status==='unpaid'?' selected':'')+'>ငွေမချေသေးပါ</option></select></label>';
+    if(f[2]==='tel')return '<div>'+f[1]+'<input id="f_'+f[0]+'" type="hidden">'+(nums(edit.x[f[0]]).length?nums(edit.x[f[0]]):['']).map(phInput).join('')+'<button onclick="morePhone(this)">'+ic('plus')+' ဖုန်းနံပါတ် ထပ်ထည့်</button></div>';
     return '<label>'+f[1]+'<input id="f_'+f[0]+'" type="'+(f[2]||'text')+'" value="'+esc(edit.x[f[0]]||(f[2]==='date'&&(t==='sales'||t==='expenses')?(openDay()||{}).date||today():''))+'"'+(f[2]==='date'&&(t==='sales'||t==='expenses')?' readonly':'')+'></label>'+(f[3]?(D[f[3]]||[]).map(function(o){return '<button style="width:auto;margin:2px;padding:4px 10px" data-v="'+esc(o.name)+'" onclick="$(\'f_'+f[0]+'\').value=this.dataset.v">'+esc(o.name)+'</button>'}).join(''):'')}).join('')+
     (t==='slides'||t==='drivers'||t==='staff'?'<label>ပုံရွေးပါ<input type="file" accept="image/*" onchange="pick(this)"></label>':'')+
     '<div class="row"><button onclick="submit()">သိမ်းမယ်</button><button class="del" onclick="edit=null;draw()">မလုပ်တော့ဘူး</button></div></div>';
@@ -199,11 +259,14 @@ function pick(input){
 }
 function submit(){
   var rec={id:edit.x.id,img:edit.x.img};
+  var ph=Array.from(document.querySelectorAll('.ph'));
+  if($('f_phone')&&ph.length)$('f_phone').value=ph.map(function(e){return e.value.trim()}).filter(Boolean).join(', ');
   F[edit.t].forEach(function(f){rec[f[0]]=$('f_'+f[0]).value.trim()});
   if(edit.t==='slides'?!rec.img:!rec[F[edit.t][0][0]]){alert(edit.t==='slides'?'ပုံရွေးပါ':'ပထမအကွက်ကို ဖြည့်ပါ');return}
   if(edit.t==='customers')rec.village=edit.x.village||vill;
   if(edit.t==='stops')rec.route=edit.x.route||route;
   if(edit.t==='sales')rec.paid=rec.status?'':(edit.x.status==='unpaid'?today():edit.x.paid||'');
+  if(edit.t==='expenses'&&!rec.amount&&rec.price)rec.amount=String((+rec.qty||1)*+rec.price);
   if(edit.t==='staff')scall('save',rec);
   else call('save',[pin,edit.t,rec],function(){edit=null});
 }
@@ -228,6 +291,7 @@ function view(){
     return add('routes','လမ်းကြောင်းအသစ်')+R.map(function(x){var l=of(x.id);
       return '<div class="card item"><div onclick="route=\''+x.id+'\';draw()"><b>'+esc(x.name)+' ›</b><small>'+l.length+' နေရာ · ဗူး '+total(l)+'</small></div>'+(admin()?'<button class="ic" onclick="openForm(\'routes\',\''+x.id+'\')">'+ic('edit')+'</button>'+(l.length?'':'<button class="ic del" onclick="del(\'routes\',\''+x.id+'\')">'+ic('trash')+'</button>'):'')+'</div>'}).join('');
   }
+  if(rp&&tab==='money')return sheetView();
   if(tab==='money')return canMoney()?money():'';
   if(tab==='setting')return setting();
   if(tab==='villages'){
@@ -274,7 +338,7 @@ function scall(action,data){
 document.addEventListener('visibilitychange',function(){if(document.hidden&&S&&!edit){S=null;ppin='';draw()}});
 function pre(id){
   var c=D.customers.filter(function(x){return x.id===id})[0];
-  if(c)F.stops.forEach(function(f){$('f_'+f[0]).value=c[f[0]]});
+  if(c){edit.x={id:'',name:c.name,qty:c.qty,address:c.address,phone:c.phone};draw()}
 }
 function qr(id){
   if(!window.QRCode){alert('အင်တာနက်ဖွင့်ပြီး app ကို ပြန်ဖွင့်ပါ');return}
@@ -286,7 +350,7 @@ function qr(id){
   var u=c.toDataURL();
   $('m').innerHTML='<div class="card"><img alt="QR" style="width:100%" src="'+u+'"><a download="qr.png" href="'+u+'">ပုံကို သိမ်းရန် နှိပ်ပါ</a><button onclick="draw()">ပြန်မယ်</button></div>';
 }
-function go(k){route='';qid=null;vill='';q='';S=null;ppin='';tab=k;edit=null;menu();draw()}
+function go(k){rp=null;route='';qid=null;vill='';q='';S=null;ppin='';tab=k;edit=null;menu();draw()}
 setInterval(function(){
   var a=document.querySelectorAll('.slide');
   if(a.length<2)return;
